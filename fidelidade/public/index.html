@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cartão Fidelidade</title>
+<script src="qrcode.js"></script>
+<style>
+:root{--bg1:#3b0a5c;--bg2:#6a1b9a;--card:#fff;--ink:#2a0a3d;--mute:#7b5a90;--acc:#8e24aa;--acc2:#4a148c;--slot:#f1e4f7;--lime:#9ccc65;--line:#e3cdee}
+@media (prefers-color-scheme:dark){:root{--card:#2a1240;--ink:#f5e9fb;--mute:#c4a3d6;--slot:#3d1d58;--line:#52306e}}
+*{box-sizing:border-box}html{color-scheme:light dark}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;color:var(--ink);display:flex;justify-content:center;padding:20px 14px 40px}
+.wrap{width:100%;max-width:440px}
+.card{background:var(--card);border-radius:24px;padding:22px;box-shadow:0 14px 40px rgba(0,0,0,.35);margin-bottom:16px}
+.head{text-align:center;color:#fff;margin-bottom:16px}
+.logo{width:96px;height:96px;border-radius:50%;margin:0 auto 10px;background:rgba(255,255,255,.15);border:2px dashed rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;letter-spacing:.5px;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:cover}
+h1{margin:0;font-size:24px}.head p{margin:4px 0 0;opacity:.85;font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px;color:var(--mute)}
+input[type=text],input[type=tel],input[type=number],input[type=password],input[type=url]{width:100%;padding:13px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+input:focus{outline:none;border-color:var(--acc)}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:14px 18px;font-weight:700;font-size:16px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;width:100%;margin-top:16px}
+button:disabled{opacity:.6}
+button.sec{background:var(--slot);color:var(--ink);margin-top:8px}button.sm{width:auto;padding:7px 12px;font-size:13px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
+.slot{aspect-ratio:1;border-radius:50%;background:var(--slot);border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--mute);font-weight:700}
+.slot.on{background:linear-gradient(135deg,var(--acc),var(--acc2));border:2px solid var(--acc2);color:#fff;animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.slot.gift{border-color:var(--lime);color:var(--lime);border-style:solid}
+@keyframes pop{0%{transform:scale(0) rotate(-120deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+.slot.new{animation:pop .8s cubic-bezier(.3,1.7,.5,1) both,glow 1.2s .6s 2}
+@keyframes glow{50%{box-shadow:0 0 0 10px rgba(156,204,101,.55)}}
+.msg{text-align:center;padding:12px;border-radius:14px;background:var(--slot);font-weight:600;margin-top:8px}
+.msg.ok{background:#dcedc8;color:#33691e}.msg.warn{background:#ffe0b2;color:#e65100}
+.mute{color:var(--mute);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+#qr{display:flex;justify-content:center;padding:14px;background:#fff;border-radius:16px;width:max-content;margin:12px auto}
+#qr svg{width:220px;height:220px}
+.conf{position:fixed;top:-20px;width:10px;height:14px;z-index:99;animation:fall 2.4s linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.tag{display:inline-block;font-size:11px;padding:3px 8px;border-radius:99px;background:var(--slot);color:var(--mute)}
+@keyframes pulse{50%{transform:scale(1.2)}}
+a.adm{color:rgba(255,255,255,.55);font-size:12px;display:block;text-align:center;margin-top:8px}
+@media print{body{background:#fff}.noprint{display:none!important}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="logo" id="logo">SUA LOGO</div>
+    <h1 id="bizName">Cartão fidelidade</h1>
+    <p>Cartão fidelidade digital</p>
+  </div>
+  <div id="app"></div>
+  <a class="adm noprint" id="admLink" href="#admin">área do estabelecimento</a>
+</div>
+<script>
+let cfg={name:"",total:10,reward:"",cooldown:4,logo:"",publicUrl:""}, tok="", role="", pollT=null, qT=null, lastN=0;
+const $=s=>document.querySelector(s), app=$("#app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const digits=s=>s.replace(/\D/g,"");
+async function api(path,o={}){
+  const r=await fetch(path,{method:o.method||"GET",headers:{"Content-Type":"application/json",...(tok?{"x-token":tok}:{})},body:o.body?JSON.stringify(o.body):undefined});
+  let d=null;try{d=await r.json()}catch(e){}
+  if(!r.ok)throw Object.assign(new Error((d&&d.error)||"Erro de conexão"),{status:r.status});
+  return d;
+}
+function applyBrand(){
+  $("#bizName").textContent=cfg.name;
+  const l=$("#logo");l.innerHTML="";
+  if(cfg.logo){const i=document.createElement("img");i.src=cfg.logo;i.alt="";l.style.border="0";l.appendChild(i)}
+  else{l.textContent="SUA LOGO";l.style.border=""}
+}
+function confetti(){
+  const cols=["#8e24aa","#4a148c","#9ccc65","#ffd54f","#fff"];
+  for(let i=0;i<60;i++){const d=document.createElement("div");d.className="conf";
+    d.style.left=Math.random()*100+"vw";d.style.background=cols[i%cols.length];
+    d.style.animationDelay=Math.random()*.8+"s";d.style.animationDuration=(1.8+Math.random()*1.6)+"s";
+    document.body.appendChild(d);setTimeout(()=>d.remove(),4200)}
+}
+function slotsHTML(n,newIdx){
+  let h='<div class="grid">';
+  for(let i=0;i<cfg.total;i++){
+    const last=i===cfg.total-1,on=i<n;
+    const cls="slot"+(on?" on":"")+(last&&!on?" gift":"")+(on&&i===newIdx?" new":"");
+    h+=`<div class="${cls}" ${on?`style="animation-delay:${i*0.12}s"`:""}>${on?"🍇":(last?"🎁":i+1)}</div>`;
+  }
+  return h+"</div>";
+}
+/* ---------- cliente ---------- */
+function viewCustomer(){
+  app.innerHTML=`<div class="card">
+    <b style="font-size:18px">Registre sua compra</b>
+    <p class="mute" style="margin:4px 0 0">Informe seus dados para marcar um ponto no cartão.</p>
+    <label for="n">Seu nome</label><input type="text" id="n" autocomplete="name" placeholder="Maria Silva">
+    <label for="t">Celular (com DDD)</label><input type="tel" id="t" autocomplete="tel" inputmode="numeric" placeholder="(85) 99999-9999">
+    <button id="go">Fazer check-in</button><div id="out"></div></div>`;
+  try{const s=JSON.parse(localStorage.getItem("fid-me")||"null");if(s){$("#n").value=s.n||"";$("#t").value=s.t||""}}catch(e){}
+  $("#t").addEventListener("input",e=>{const d=digits(e.target.value).slice(0,11);let o=d;
+    if(d.length>2){const k=d.length>10?7:6;o="("+d.slice(0,2)+") "+d.slice(2,k)+(d.length>k?"-"+d.slice(k):"")}
+    e.target.value=o});
+  $("#go").onclick=checkin;
+}
+async function checkin(){
+  const name=$("#n").value.trim(),tel=$("#t").value,out=$("#out"),btn=$("#go");
+  if(name.length<2||digits(tel).length<10){out.innerHTML='<div class="msg warn">Preencha seu nome e o celular com DDD.</div>';return}
+  btn.disabled=true;btn.textContent="Enviando...";
+  try{localStorage.setItem("fid-me",JSON.stringify({n:name,t:tel}))}catch(e){}
+  let r;
+  try{r=await api("/api/checkin",{method:"POST",body:{name,phone:tel}})}
+  catch(e){out.innerHTML=`<div class="msg warn">${esc(e.message)}</div>`;btn.disabled=false;btn.textContent="Fazer check-in";return}
+  if(r.status==="pending")return waitScreen(r.id,r.customer);
+  showResult(r);
+}
+function showResult(r){
+  const c=r.customer;let info,cls="ok",newIdx=-1;
+  if(r.status==="ok"){newIdx=c.stamps-1;info=`Ponto confirmado! Faltam ${cfg.total-c.stamps} para ganhar ${esc(cfg.reward)}.`}
+  else if(r.status==="complete"){newIdx=c.stamps-1;info="🎉 Cartão completo! Você ganhou: "+esc(cfg.reward)+". Mostre esta tela no balcão."}
+  else if(r.status==="full"){info="🎉 Seu cartão está completo! Mostre esta tela no balcão para resgatar: "+esc(cfg.reward)}
+  else{cls="warn";const m=r.waitMin;info=`Você já fez check-in há pouco. Novo ponto disponível em ${m>=60?Math.floor(m/60)+"h "+(m%60)+"min":m+" min"}.`}
+  app.innerHTML=`<div class="card"><div style="text-align:center"><b style="font-size:18px">Olá, ${esc(c.name.split(" ")[0])}!</b>
+    <div class="mute">${c.stamps} de ${cfg.total} pontos${c.rewards?` · ${c.rewards} prêmio(s) já resgatado(s)`:""}</div></div>
+    ${slotsHTML(c.stamps,newIdx)}<div class="msg ${cls}">${info}</div><button class="sec" id="back">Voltar</button></div>`;
+  $("#back").onclick=viewCustomer;
+  if(r.status==="complete")setTimeout(confetti,cfg.total*120+300);
+}
+function endMsg(t){
+  app.innerHTML=`<div class="card" style="text-align:center"><div class="msg warn">${esc(t)}</div><button class="sec" id="back">Voltar</button></div>`;
+  $("#back").onclick=viewCustomer;
+}
+function waitScreen(id,c){
+  app.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:52px;animation:pulse 1.2s infinite">🍇</div>
+    <b style="font-size:18px">Aguardando o atendente</b>
+    <p class="mute">${esc(c.name.split(" ")[0])}, mostre esta tela no balcão para confirmar sua compra.</p>
+    <div class="msg">⏳ Esperando aprovação…</div><button class="sec" id="cancel">Cancelar</button></div>`;
+  clearInterval(pollT);
+  pollT=setInterval(async()=>{
+    try{const s=await api("/api/status?id="+id);
+      if(s.status==="pending")return;
+      clearInterval(pollT);
+      if(s.status==="approved")showResult({status:s.complete?"complete":"ok",customer:s.customer});
+      else if(s.status==="denied")endMsg("O atendente não confirmou este check-in. Se foi engano, fale com ele no balcão.");
+      else endMsg("O pedido expirou. Faça um novo check-in.");
+    }catch(e){}
+  },2000);
+  $("#cancel").onclick=()=>{clearInterval(pollT);viewCustomer()};
+}
+/* ---------- dono ---------- */
+function loginView(title,adminOnly,next){
+  app.innerHTML=`<div class="card"><b style="font-size:18px">${title}</b>
+    <label for="pin">Senha</label><input type="password" id="pin" placeholder="Senha">
+    <button id="ok">Entrar</button><div id="out"></div></div>`;
+  const go=async()=>{try{const r=await api("/api/login",{method:"POST",body:{pin:$("#pin").value}});
+      if(adminOnly&&r.role!=="admin"){$("#out").innerHTML='<div class="msg warn">Esta é a senha do balcão. Ela abre só a tela de pedidos (#balcao).</div>';return}
+      tok=r.token;role=r.role;next()}
+    catch(e){$("#out").innerHTML=`<div class="msg warn">${esc(e.message)}</div>`}};
+  $("#ok").onclick=go;$("#pin").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+}
+function viewAdmin(){if(tok&&role==="admin")return adminPanel();loginView("Área do estabelecimento",true,adminPanel)}
+function viewBalcao(){if(tok)return balcaoPanel();loginView("Balcão – atendente",false,balcaoPanel)}
+function balcaoPanel(){
+  app.innerHTML=`<div class="card"><b style="font-size:18px">Pedidos de check-in</b>
+    <p class="mute" style="margin:4px 0 0">Aceite somente se o cliente realmente comprou. Deixe esta tela aberta.</p>
+    <div id="queue" style="margin-top:8px"></div></div><button class="sec" id="exit">Sair</button>`;
+  $("#exit").onclick=()=>{stopQueue();tok="";role="";location.hash="";route()};
+  startQueue();
+}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();a.close()},300)}catch(e){}}
+function stopQueue(){clearInterval(qT);qT=null}
+function startQueue(){
+  stopQueue();lastN=0;
+  const draw=async()=>{
+    const box=$("#queue");if(!box){stopQueue();return}
+    let L;try{L=await api("/api/staff/pending")}catch(e){if(e.status===401){stopQueue();tok="";route()}return}
+    if(L.length>lastN)beep();lastN=L.length;
+    box.innerHTML="";
+    if(!L.length){box.innerHTML='<div class="mute">Nenhum pedido aguardando.</div>';return}
+    L.forEach(q=>{
+      const r=document.createElement("div");r.className="row";
+      const t=document.createElement("div");
+      t.innerHTML=`<b>${esc(q.name)}</b><div class="mute">celular final ${esc(q.last4)} · há ${q.ageMin} min</div>`;
+      const b=document.createElement("div");b.style.cssText="display:flex;gap:6px";
+      const mk=(txt,acc,cls)=>{const x=document.createElement("button");x.className="sm "+(cls||"");x.textContent=txt;
+        x.onclick=async()=>{x.disabled=true;try{await api("/api/staff/decide",{method:"POST",body:{id:q.id,accept:acc}})}catch(e){}draw()};b.appendChild(x)};
+      mk("Recusar",false,"sec");mk("Aceitar",true,"");
+      r.append(t,b);box.appendChild(r);
+    });
+  };
+  draw();qT=setInterval(draw,3000);
+}
+async function adminPanel(){
+  let a;try{a=await api("/api/admin/config")}catch(e){tok="";return viewAdmin()}
+  const url=a.publicUrl||location.origin+"/";
+  app.innerHTML=`
+  <div class="card noprint"><b>Pedidos aguardando aprovação</b><div id="queue" style="margin-top:8px"></div></div>
+  <div class="card"><b>QR Code fixo</b>
+    <p class="mute" style="margin:4px 0">Imprima e deixe no balcão. Ele sempre leva para o endereço abaixo.</p>
+    <div id="qr"></div><div class="mute" style="word-break:break-all;text-align:center" id="qrUrl">${esc(url)}</div>
+    <button class="sec noprint" onclick="window.print()">Imprimir QR Code</button></div>
+  <div class="card noprint"><b>Configurações</b>
+    <label>Endereço público do site (o que vai no QR Code)</label><input type="url" id="cUrl" value="${esc(a.publicUrl||"")}" placeholder="https://fidelidade.meusite.com.br">
+    <label>Nome do estabelecimento</label><input type="text" id="cName" value="${esc(a.name)}">
+    <label>Logomarca (imagem)</label><input type="file" id="cLogo" accept="image/*">
+    <label>Pontos para completar o cartão</label><input type="number" id="cTotal" min="3" max="20" value="${a.total}">
+    <label>Prêmio</label><input type="text" id="cReward" value="${esc(a.reward)}">
+    <label>Intervalo mínimo entre check-ins (horas)</label><input type="number" id="cCool" min="0" max="48" value="${a.cooldown}">
+    <label>Nova senha do dono (deixe em branco para manter)</label><input type="text" id="cPin" placeholder="••••">
+    <label>Senha do balcão – atendente (só aprova pedidos)</label><input type="text" id="cStaff" value="${esc(a.staffPin||"")}">
+    <button id="save">Salvar</button><div id="sOut"></div></div>
+  <div class="card noprint"><b>Clientes</b> <span class="tag" id="cnt"></span><div id="list" style="margin-top:8px">Carregando...</div>
+    <button class="sec" id="csv">Baixar lista (CSV)</button></div>
+  <button class="sec noprint" id="exit">Sair</button>`;
+  drawQR(url);startQueue();
+  let logo=a.logo;
+  $("#cLogo").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+    r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement("canvas");
+      c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);logo=c.toDataURL("image/png")};im.src=r.result};r.readAsDataURL(f)};
+  $("#save").onclick=async()=>{
+    try{cfg=await api("/api/admin/config",{method:"PUT",body:{publicUrl:$("#cUrl").value,name:$("#cName").value,total:$("#cTotal").value,reward:$("#cReward").value,cooldown:$("#cCool").value,pin:$("#cPin").value,staffPin:$("#cStaff").value,logo}});
+      applyBrand();const u=cfg.publicUrl||location.origin+"/";drawQR(u);$("#qrUrl").textContent=u;$("#sOut").innerHTML='<div class="msg ok">Salvo!</div>'}
+    catch(e){$("#sOut").innerHTML=`<div class="msg warn">${esc(e.message)}</div>`}};
+  $("#exit").onclick=()=>{stopQueue();tok="";role="";location.hash="";route()};
+  renderList();
+}
+function drawQR(text){
+  const q=qrcode(0,"M");q.addData(text);q.make();
+  $("#qr").innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true}).replace(/fill="black"/g,'fill="#4a148c"');
+}
+let CL=[];
+async function renderList(){
+  const box=$("#list");
+  try{CL=await api("/api/admin/customers")}catch(e){box.textContent=e.message;return}
+  $("#cnt").textContent=CL.length+" cadastrados";
+  if(!CL.length){box.innerHTML='<div class="mute">Nenhum cliente ainda.</div>'}
+  else{box.innerHTML="";CL.forEach(c=>{
+    const r=document.createElement("div");r.className="row";
+    const t=document.createElement("div");
+    t.innerHTML=`<b>${esc(c.name)}</b><div class="mute">${esc(c.phone)} · ${c.stamps}/${cfg.total}${c.rewards?" · "+c.rewards+" resgates":""}</div>`;
+    const b=document.createElement("div");b.style.cssText="display:flex;gap:6px";
+    const mk=(txt,act,cls)=>{const x=document.createElement("button");x.className="sm "+(cls||"sec");x.textContent=txt;
+      x.onclick=async()=>{try{await api("/api/admin/customer",{method:"POST",body:{phone:c.phone,action:act}});renderList()}catch(e){alert(e.message)}};b.appendChild(x)};
+    mk("−1","dec");mk("+1","inc");if(c.stamps>=cfg.total)mk("Resgatar","redeem","");
+    r.append(t,b);box.appendChild(r)})}
+  $("#csv").onclick=()=>{
+    const rows=[["Nome","Celular","Pontos","Resgates","Último check-in"],...CL.map(c=>[c.name,c.phone,c.stamps,c.rewards||0,c.last?new Date(c.last).toLocaleString("pt-BR"):""])];
+    const csv="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="clientes.csv";a.click()};
+}
+function route(){
+  clearInterval(pollT);if(location.hash!=="#admin"&&location.hash!=="#balcao")stopQueue();
+  const h=location.hash;
+  $("#admLink").style.display=(h==="#admin"||h==="#balcao")?"none":"";
+  h==="#admin"?viewAdmin():h==="#balcao"?viewBalcao():viewCustomer();
+}
+addEventListener("hashchange",route);
+(async()=>{try{cfg=await api("/api/config")}catch(e){}applyBrand();route()})();
+</script>
+</body>
+</html>

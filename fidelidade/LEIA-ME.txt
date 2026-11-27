@@ -1,0 +1,57 @@
+CARTÃO FIDELIDADE – COMO USAR
+=============================
+
+1) INSTALAR (uma vez)
+   Instale o Node.js (versão LTS) em https://nodejs.org
+
+2) LIGAR O SITE
+   Windows: dê dois cliques em  iniciar.bat
+   Outros:  abra o terminal nesta pasta e rode  node server.js
+   Abra http://localhost:3000 para ver o site.
+
+3) CONFIGURAR (área do dono)
+   Abra http://localhost:3000/#admin   (senha padrão: 1234 — troque!)
+   Coloque a logomarca, nome, quantidade de pontos e prêmio.
+
+3.1) APROVAÇÃO DO ATENDENTE (novo)
+   O ponto só conta depois que o atendente aceita.
+   Atendente: abra  /#balcao  num celular/tablet do balcão, entre com a
+   senha do balcão (padrão: 0000) e deixe a tela aberta. Cada check-in
+   aparece com aviso sonoro; toque em Aceitar ou Recusar.
+   O cliente vê "Aguardando o atendente" e, ao aceitar, a animação dos
+   pontos aparece sozinha. Pedidos não respondidos expiram em 15 min.
+   A senha do balcão só aprova pedidos; a do dono abre tudo.
+   Troque as duas senhas em  /#admin.
+
+4) COLOCAR NA INTERNET (necessário para os clientes acessarem)
+   Os celulares dos clientes não enxergam "localhost". O site precisa de
+   um endereço público e FIXO, porque o QR Code não muda. Opções:
+   A) Hospedar esta pasta em um servidor barato (VPS, Render, Railway...)
+      que rode Node.js e tenha disco persistente (a pasta "data" precisa
+      sobreviver a reinicializações).
+   B) Deixar este computador ligado e usar um Cloudflare Tunnel com um
+      domínio seu (o endereço "rápido"/temporário muda a cada vez e
+      quebraria o QR Code).
+   Depois, em #admin, preencha "Endereço público do site", salve e
+   imprima o QR Code.
+
+5) DADOS
+   Tudo fica na pasta "data":
+     clientes.json  -> clientes e pontos
+     config.json    -> configurações e senha
+     clientes.backup.json -> cópia automática (a cada 1h de uso)
+   Para backup, copie essa pasta de vez em quando.
+
+COLOCAR ONLINE NO RENDER (resumo)
+   1. Crie conta no GitHub (github.com) e um repositório PRIVADO.
+      Envie os arquivos desta pasta (sem a pasta "data").
+   2. Crie conta no Render (render.com) > New > Web Service > escolha o
+      repositório. Runtime: Node. Build: npm install. Start: node server.js
+   3. Escolha uma instância paga (Starter). Instância gratuita NÃO serve:
+      dorme após 15 min parada e não guarda arquivos.
+   4. Em Disks: adicione um disco de 1 GB com Mount Path /var/data
+   5. Em Environment: crie DATA_DIR = /var/data
+   6. Deploy. O endereço será https://SEU-NOME.onrender.com
+   7. Abra /#admin, troque as senhas (mín. 6 caracteres), preencha
+      "Endereço público do site" com esse endereço, salve e imprima o QR.
+   Baixe a lista de clientes (CSV) de vez em quando como backup.
